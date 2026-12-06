@@ -1,5 +1,7 @@
 # IoT Edge Gateway
 
+[![CI](https://github.com/David-Trinh-05/iot-edge-gateway/actions/workflows/ci.yml/badge.svg)](https://github.com/David-Trinh-05/iot-edge-gateway/actions/workflows/ci.yml)
+
 A Rust gateway that keeps accepting sensor events on the local network while
 its upstream broker is offline. SQLite holds the outbox across restarts.
 The receiver stores one record per event ID and issues an application
@@ -38,6 +40,12 @@ The outbox drained in 3.523 seconds after the final broker restart.
 Process-crash recovery is covered by the demo. Physical
 power-loss behavior depends on the target storage and needs a separate test
 on the target device.
+
+"Zero duplicates" means zero duplicate stored records. The receiver does see
+redeliveries (11 to 32 across six re-runs); it stores each event once. The
+re-runs, the larger runs and the per-run table are in
+[docs/RESULTS.md](docs/RESULTS.md). CI runs the demo on every push and uploads
+the JSON report as an artifact.
 
 ## Delivery contract
 
@@ -122,6 +130,14 @@ Run one gateway and one receiver per gateway ID. The gateway publishes to
 `edge/v1/<gateway-id>/receipt`. The receiver uses the inverse permissions.
 For a shared broker, give the services separate credentials and restrict them
 to those permissions with broker ACLs.
+
+## Limitations
+
+- Tested against process crashes (`SIGKILL`), not power loss or disk faults.
+- One broker implementation (Mosquitto 2.0.18), loopback only, no TLS in the demo, one sender.
+- The HTTP endpoint has no authentication; keep it on loopback or a trusted network.
+- Delivery is at-least-once. Receivers must deduplicate by event ID, and the delivered-ID history grows without bound.
+- Recovery speed is about 2.7 ms per event on the test machine (debug build), bounded by `synchronous=FULL` commits.
 
 ## Verify
 
