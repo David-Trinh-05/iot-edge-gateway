@@ -53,3 +53,71 @@ pub struct Receipt {
     pub id: String,
     pub fingerprint: String,
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn event() -> Telemetry {
+        Telemetry {
+            id: "probe-01.0001".into(),
+            device_id: "probe-01".into(),
+            timestamp_ms: 1_760_000_000_000,
+            metric: "temperature.c".into(),
+            value: 23.5,
+        }
+    }
+
+    #[test]
+    fn validation_accepts_a_good_event_and_rejects_bad_fields() {
+        assert!(event().validate().is_ok());
+        assert!(
+            Telemetry {
+                id: "-x".into(),
+                ..event()
+            }
+            .validate()
+            .is_err()
+        );
+        assert!(
+            Telemetry {
+                id: "a".repeat(97),
+                ..event()
+            }
+            .validate()
+            .is_err()
+        );
+        assert!(
+            Telemetry {
+                id: "a".repeat(96),
+                ..event()
+            }
+            .validate()
+            .is_ok()
+        );
+        assert!(
+            Telemetry {
+                timestamp_ms: -1,
+                ..event()
+            }
+            .validate()
+            .is_err()
+        );
+        assert!(
+            Telemetry {
+                value: f64::NAN,
+                ..event()
+            }
+            .validate()
+            .is_err()
+        );
+        assert!(
+            Telemetry {
+                metric: "bad metric".into(),
+                ..event()
+            }
+            .validate()
+            .is_err()
+        );
+    }
+}

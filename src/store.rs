@@ -263,4 +263,25 @@ mod tests {
         );
         assert!(Store::open(&path, "gateway", "other").is_err());
     }
+
+    #[tokio::test]
+    async fn receiver_stores_once_counts_attempts_and_rejects_conflicts() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("receiver.db");
+        let store = Store::open(&path, "receiver", "lab").unwrap();
+        let record =
+            |id: &str, payload: &str| store.record(id.into(), payload.into(), fingerprint(payload));
+        assert!(record("a", "one").await.unwrap());
+        assert!(record("a", "one").await.unwrap());
+        assert!(!record("a", "two").await.unwrap());
+        drop(store);
+
+        let db = Connection::open(&path).unwrap();
+        let (rows, attempts): (i64, i64) = db
+            .query_row("SELECT COUNT(*), MAX(attempts) FROM inbox", [], |r| {
+                Ok((r.get(0)?, r.get(1)?))
+            })
+            .unwrap();
+        assert_eq!((rows, attempts), (1, 2));
+    }
 }

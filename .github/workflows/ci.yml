@@ -11,6 +11,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: Swatinem/rust-cache@v2
       - name: Set up Rust and Mosquitto
         run: |
           rustup default stable
@@ -27,4 +28,11 @@ jobs:
           demo_tmp=$(sudo mktemp -d /etc/mosquitto/conf.d/iot-gateway-ci.XXXXXX)
           trap "sudo rmdir -- \"$demo_tmp\"" EXIT
           sudo chown "$(id -u):$(id -g)" "$demo_tmp"
-          TMPDIR="$demo_tmp" python3 scripts/demo.py
+          TMPDIR="$demo_tmp" python3 scripts/demo.py --report "$GITHUB_WORKSPACE/demo-report.json"
+      - name: Upload the recovery report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: demo-report
+          path: demo-report.json
+          if-no-files-found: ignore
